@@ -179,13 +179,13 @@ phases:
             fi
           fi
 
-          IMAGE_TAG_SUFFIX="$IMAGE_REPOSITORY_NAME:$CODEBUILD_RESOLVED_SOURCE_VERSION"
+          TAG="$CODEBUILD_RESOLVED_SOURCE_VERSION"
           if [[ "$GIT_BRANCH" == "develop" ]]; then
-            IMAGE_TAG_SUFFIX="$IMAGE_REPOSITORY_NAME:latest"
+            TAG='latest'
           fi
 
-          export IMAGE_TAG=$IMAGE_REGISTRY_BASE_URL/$IMAGE_TAG_SUFFIX
           export CACHE_IMAGE_TAG="$IMAGE_REGISTRY_BASE_URL/$IMAGE_REPOSITORY_NAME:$GIT_BRANCH"
+          export IMAGE_TAG="$IMAGE_REGISTRY_BASE_URL/$IMAGE_REPOSITORY_NAME:$TAG"
 
           echo $(aws ecr get-login-password | docker login --username AWS --password-stdin $IMAGE_REGISTRY_BASE_URL)
           docker run --privileged --rm "$IMAGE_REGISTRY_BASE_URL/tonistiigi/binfmt:latest" --install arm64
@@ -319,10 +319,23 @@ phases:
             DKR_BUILD_PLATFORM=linux/amd64
           fi
 
+          if aws ecr describe-images \
+            --repository-name "$IMAGE_REPOSITORY_NAME" \
+            --region "$AWS_REGION" \
+            --image-ids imageTag="$GIT_BRANCH" \
+            > /dev/null 2>&1; then
+
+            echo "Image exists. Using registry cache."
+            CACHE_FROM="--cache-from=type=registry,ref=$CACHE_IMAGE_TAG"
+          else
+            echo "Image does not exist. Skipping registry cache."
+            CACHE_FROM=""
+          fi
+
           docker buildx build --push --force-rm \
             --platform=$DKR_BUILD_PLATFORM \
             --build-arg IMAGE_REGISTRY_BASE_URL=$IMAGE_REGISTRY_BASE_URL \
-            --cache-from=type=registry,ref=$CACHE_IMAGE_TAG \
+            $CACHE_FROM \
             --cache-to=type=registry,ref=$CACHE_IMAGE_TAG,mode=max \
             --tag $CACHE_IMAGE_TAG \
             --tag $IMAGE_TAG \
