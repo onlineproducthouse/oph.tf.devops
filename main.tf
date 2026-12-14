@@ -232,6 +232,8 @@ locals {
           "ec2:DescribeSecurityGroups",
           "ec2:Get*",
           "ec2:List*",
+
+          "ecr:GetAuthorizationToken"
         ],
       },
       {
