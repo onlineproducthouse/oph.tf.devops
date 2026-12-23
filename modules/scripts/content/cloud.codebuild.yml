@@ -53,7 +53,7 @@ phases:
           echo 'terraform found from cache.'
         else
           echo 'terraform not found from cache. Installing Terraform...'
-          curl -s -qL -o terraform_install.zip https://releases.hashicorp.com/terraform/1.13.4/terraform_1.13.4_linux_amd64.zip
+          curl -s -qL -o terraform_install.zip https://releases.hashicorp.com/terraform/1.16.4/terraform_1.16.4_linux_amd64.zip
           unzip terraform_install.zip -d /usr/bin/
         fi
 

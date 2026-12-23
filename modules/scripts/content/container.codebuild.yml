@@ -82,10 +82,11 @@ phases:
         if [[ "$JOB_ACTION" == "build" ]]; then
           echo 'Configuring docker-buildx'
 
-          export BUILDX_VERSION=$(curl --silent "https://api.github.com/repos/docker/buildx/releases/latest" | jq -r .tag_name)
-          curl -JLO "https://github.com/docker/buildx/releases/download/$BUILDX_VERSION/buildx-$BUILDX_VERSION.linux-amd64"
           mkdir -p ~/.docker/cli-plugins
-          mv "buildx-$BUILDX_VERSION.linux-amd64" ~/.docker/cli-plugins/docker-buildx
+          # export BUILDX_VERSION=$(curl --silent "https://api.github.com/repos/docker/buildx/releases/latest" | jq -r .tag_name)
+          export BUILDX_VERSION=0.29.1
+          curl -JLO "https://github.com/docker/buildx/releases/download/v$BUILDX_VERSION/buildx-v$BUILDX_VERSION.linux-amd64"
+          mv "buildx-v$BUILDX_VERSION.linux-amd64" ~/.docker/cli-plugins/docker-buildx
 
           chmod +x ~/.docker/cli-plugins/docker-buildx
         fi
@@ -179,17 +180,20 @@ phases:
             fi
           fi
 
-          IMAGE_TAG_SUFFIX="$IMAGE_REPOSITORY_NAME:$CODEBUILD_RESOLVED_SOURCE_VERSION"
+          TAG="$CODEBUILD_RESOLVED_SOURCE_VERSION"
           if [[ "$GIT_BRANCH" == "develop" ]]; then
-            IMAGE_TAG_SUFFIX="$IMAGE_REPOSITORY_NAME:latest"
+            TAG="latest"
           fi
 
-          export IMAGE_TAG=$IMAGE_REGISTRY_BASE_URL/$IMAGE_TAG_SUFFIX
           export CACHE_IMAGE_TAG="$IMAGE_REGISTRY_BASE_URL/$IMAGE_REPOSITORY_NAME:$GIT_BRANCH"
+          export IMAGE_TAG="$IMAGE_REGISTRY_BASE_URL/$IMAGE_REPOSITORY_NAME:$TAG"
 
           echo $(aws ecr get-login-password | docker login --username AWS --password-stdin $IMAGE_REGISTRY_BASE_URL)
           docker run --privileged --rm "$IMAGE_REGISTRY_BASE_URL/tonistiigi/binfmt:latest" --install arm64
-          docker buildx create --use --name multiarch
+          docker buildx version
+          docker buildx create --name multiarch --driver docker-container
+          docker buildx use multiarch
+          docker buildx inspect --bootstrap
         fi
 
       - |
@@ -315,14 +319,24 @@ phases:
         if [[ "$JOB_ACTION" == "build" ]]; then
 
           DKR_BUILD_PLATFORM=linux/arm64,linux/amd64
-          if [[ "$GIT_BRANCH" != "develop" ]];then
-            DKR_BUILD_PLATFORM=linux/amd64
+
+          if aws ecr describe-images \
+            --repository-name "$IMAGE_REPOSITORY_NAME" \
+            --region "$AWS_REGION" \
+            --image-ids imageTag="$GIT_BRANCH" \
+            > /dev/null 2>&1; then
+
+            echo "Image exists. Using registry cache."
+            CACHE_FROM="--cache-from=type=registry,ref=$CACHE_IMAGE_TAG"
+          else
+            echo "Image does not exist. Skipping registry cache."
+            CACHE_FROM=""
           fi
 
           docker buildx build --push --force-rm \
             --platform=$DKR_BUILD_PLATFORM \
             --build-arg IMAGE_REGISTRY_BASE_URL=$IMAGE_REGISTRY_BASE_URL \
-            --cache-from=type=registry,ref=$CACHE_IMAGE_TAG \
+            $CACHE_FROM \
             --cache-to=type=registry,ref=$CACHE_IMAGE_TAG,mode=max \
             --tag $CACHE_IMAGE_TAG \
             --tag $IMAGE_TAG \
