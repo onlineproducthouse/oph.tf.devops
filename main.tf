@@ -173,7 +173,6 @@ locals {
 
                   "codestar-connections:UseConnection",
 
-                  "iam:DetachUserPolicy",
                   "iam:PassRole",
 
                   "s3:Describe*",
@@ -977,6 +976,7 @@ locals {
               "iam:DeleteServiceLinkedRole",
               "iam:DeleteUser",
               "iam:DetachRolePolicy",
+              "iam:DetachUserPolicy",
               "iam:Get*",
               "iam:List*",
               "iam:PassRole",
