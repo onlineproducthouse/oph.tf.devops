@@ -173,6 +173,7 @@ locals {
 
                   "codestar-connections:UseConnection",
 
+                  "iam:DetachUserPolicy",
                   "iam:PassRole",
 
                   "s3:Describe*",
