@@ -856,6 +856,8 @@ locals {
               "acm:Request*",
               "acm:Revoke*",
 
+              "apigateway:POST",
+
               "codebuild:BatchGet*",
               "codebuild:CreateProject",
               "codebuild:Delete*",
